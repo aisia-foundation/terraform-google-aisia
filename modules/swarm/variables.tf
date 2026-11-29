@@ -45,7 +45,7 @@ variable "image_registry" {
 
 variable "image_tag" {
   type    = string
-  default = "v6.14.45"
+  default = "v6.14.46"
 }
 
 variable "domain" {
