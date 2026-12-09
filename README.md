@@ -8,7 +8,7 @@
 
 # terraform-google-aisia
 
-> **Runtime mesuré le 8 décembre 2026** : `/health` **v6.14.49**. Registry public **6.14.49**, publié le 3 décembre 2026. Le code privé du monolithe est **v6.14.50** et n'est pas cette publication. Le tableau est un catalogue daté, pas un nombre de modèles utilisables — module registry — bootstrap GCP + substrat AISIA
+> **v6.14.49** · code **v6.14.50** (worktree candidat non tagué), registry/images LIVE encore **v6.14.49** — module registry — bootstrap GCP + substrat AISIA
 
 ## Cœur d'AISIA (identité produit)
 
@@ -22,10 +22,10 @@ puis cloud si nécessaire — via `BanditRouter`, pas un simple reverse-proxy.
 | vs proxy LLM | AISIA |
 |--------------|-------|
 | 1 provider fixe | **174** moteurs IA |
-| Catalogue modèles | **9568** modèles |
-| Modèles locaux dans ce catalogue daté | **44** / 167 catalogués |
+| Catalogue modèles | **31133** modèles |
+| Modèles locaux configurés (`enabled: true`) | **26** / 103 catalogués |
 | Stateless | Qdrant + audit AI Act + multi-tenant |
-| SaaS opaque | Déployable Swarm/K8s — runtime mesuré **v6.14.49** le 8 décembre 2026 |
+| SaaS opaque | Déployable Swarm/K8s — runtime **v6.14.49** · code **v6.14.50** |
 
 Documentation : [README racine](../../../../README.md) ·
 [Product Identity](../../../../specification/03-Project-State/Product-Identity-AISIA.md)
@@ -85,7 +85,7 @@ module "aisia_gcp" {
 
   org_id      = "acme"
   service_key = "C1"
-  image_tag   = "v6.14.49"
+  image_tag   = "v6.14.50"
   tier        = "saas"
 
   project_id = "my-gcp-project"
@@ -106,9 +106,9 @@ provider "kubernetes" {
 # L2 — déploiement AISIA
 module "aisia_app" {
   source  = "aisia-foundation/cluster/aisia"
-  version = "6.14.49"
+  version = "6.14.50"
 
-  image_tag = "v6.14.49"
+  image_tag = "v6.14.50"
   tier      = "saas"
   domain    = "acme.aisia.fr"
 }
@@ -127,7 +127,7 @@ module "aisia_app" {
 | `node_count` | Nombre de nœuds du pool principal GKE | `number` | `1` | non |
 | `instance_flavor` | Machine type GCE des nœuds principaux | `string` | `"e2-standard-4"` | non |
 | `image_registry` | Registry des images AISIA | `string` | `"registry.aisia.fr"` | non |
-| `image_tag` | Tag d'image AISIA à déployer | `string` | `"v6.14.49"` | non |
+| `image_tag` | Tag d'image AISIA à déployer | `string` | `"v6.14.50"` | non |
 | `domain` | Domaine custom (vide = *.aisia.fr) | `string` | `""` | non |
 | `tier` | Offre tarifaire (saas \| baas \| paas) | `string` | `"saas"` | non |
 | `gpu_enabled` | Provisionner un pool GPU GKE | `bool` | `false` | non |
@@ -139,6 +139,10 @@ module "aisia_app" {
 | `with_managed_db` | Provisionner Cloud SQL Postgres | `bool` | `false` | non |
 | `with_managed_cache` | Provisionner Memorystore Redis | `bool` | `false` | non |
 | `master_authorized_networks` | Plages autorisées sur l'API GKE (`0.0.0.0/0` refusé) ; vide = aucune source externe | `list(object({cidr_block=string, display_name=string}))` | `[]` | non |
+| `gpu_pools` | Pools de nœuds GPU optionnels pour les modèles à poids ouverts (voir § GPU) ; vide = aucun GPU | `map(object)` | `{}` | non |
+| `primary_gpu_pool` | Pool dont le profil est exporté dans `AISIA_HARDWARE_PROFILE` (vide = premier par ordre alphabétique) | `string` | `""` | non |
+| `gpu_node_locations` | Zones GKE des pools GPU (vide = toutes les zones de la région) | `list(string)` | `[]` | non |
+| `gpu_disk_type` | Type de disque des nœuds GPU (pd-ssd, pd-balanced, hyperdisk-balanced) | `string` | `"pd-ssd"` | non |
 
 ## Outputs
 
@@ -155,6 +159,80 @@ module "aisia_app" {
 | `artifacts_bucket` | Bucket GCS d'artefacts | non |
 | `db_connection_name` | Connection name Cloud SQL (vide si non provisionné) | non |
 | `redis_host` | Host Memorystore Redis (vide si non provisionné) | non |
+| `aisia_hardware_profile` | Profil matériel du pool principal (ex. `h100-x8`), valeur de `AISIA_HARDWARE_PROFILE` | non |
+| `aisia_env` | Map d'environnement à passer en `extra_env` à la stack AISIA (`AISIA_HARDWARE_PROFILE`) | non |
+| `gpu_pools` | Pools GPU déclarés : profil, type d'instance, GPUs, VRAM, nœuds, liens doc et prix | non |
+| `gpu_pricing_urls` | Page de prix officielle du fournisseur par pool (aucun montant dans le module) | non |
+| `gpu_model_store_path` | Chemin des modèles sur les nœuds GPU (disque local, jamais NFS) | non |
+
+## GPU : modèles à poids ouverts en local (v6.14.50)
+
+Le module sait provisionner des pools de nœuds GPU **optionnels** pour exécuter localement les modèles à poids ouverts d'AISIA (Ollama, vLLM), des plus petits aux plus grands (multi-GPU). `gpu_pools = {}` (défaut) ne crée **aucune** ressource GPU. Substrats couverts : GKE (racine) et `modules/swarm`. L'ancien couple `gpu_enabled` / `gpu_*` (pool unique) est conservé tel quel.
+
+Catalogue des types d'instance, relu sur la documentation officielle du fournisseur le 2026-12-04. Une combinaison absente est **refusée au plan** avec la liste des profils offerts : aucun type non vérifié n'est proposé.
+
+| GPU | GPUs par nœud | Profil AISIA | Type d'instance | Source |
+|-----|---------------|--------------|-----------------|--------|
+| NVIDIA L4 | 1 | `l4-x1` | `g2-standard-8` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA L4 | 2 | `l4-x2` | `g2-standard-24` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA L4 | 4 | `l4-x4` | `g2-standard-48` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA L4 | 8 | `l4-x8` | `g2-standard-96` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA A100 40 Go | 1 | `a100-40g-x1` | `a2-highgpu-1g` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA A100 40 Go | 2 | `a100-40g-x2` | `a2-highgpu-2g` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA A100 40 Go | 4 | `a100-40g-x4` | `a2-highgpu-4g` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA A100 40 Go | 8 | `a100-40g-x8` | `a2-highgpu-8g` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA A100 80 Go | 1 | `a100-80g-x1` | `a2-ultragpu-1g` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA A100 80 Go | 2 | `a100-80g-x2` | `a2-ultragpu-2g` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA A100 80 Go | 4 | `a100-80g-x4` | `a2-ultragpu-4g` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA A100 80 Go | 8 | `a100-80g-x8` | `a2-ultragpu-8g` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA H100 | 1 | `h100-x1` | `a3-highgpu-1g` · spot obligatoire | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA H100 | 2 | `h100-x2` | `a3-highgpu-2g` · spot obligatoire | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA H100 | 4 | `h100-x4` | `a3-highgpu-4g` · spot obligatoire | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA H100 | 8 | `h100-x8` | `a3-highgpu-8g` | [doc](https://cloud.google.com/compute/docs/gpus) |
+| NVIDIA H200 | 8 | `h200-x8` | `a3-ultragpu-8g` | [doc](https://cloud.google.com/compute/docs/gpus) |
+
+**Classes absentes chez ce fournisseur :** A10G, L40S, MI300X : aucune offre Compute Engine.
+
+### Variables
+
+| Variable | Rôle |
+|----------|------|
+| `gpu_pools` | Map `nom => { gpu_class, gpu_count, node_count, … }`. `gpu_class` : `l4`, `a10g`, `l40s`, `a100-40g`, `a100-80g`, `h100`, `h200`, `mi300x` ; `gpu_count` : 1, 2, 4 ou 8 ; `node_count` : nombre de nœuds ; `min_nodes` / `max_nodes` (K8s) : bornes de l'autoscaling, `min_nodes = 0` = mise à l'échelle à zéro ; `model_disk_gb` : disque local des modèles (défaut 500 Gio ; disque racine = 100 Gio d'OS + `model_disk_gb`) ; `spot` quand le fournisseur le permet. |
+| `primary_gpu_pool` | Pool dont le profil est exporté dans `AISIA_HARDWARE_PROFILE` (défaut : premier pool par ordre alphabétique). |
+
+Mise à l'échelle à zéro : GKE : autoscaler intégré, `min_nodes = 0` permet le zéro nœud. Swarm : `node_count = 0` = pool sans nœud.
+
+### Pilotes, toolkit et runtime
+
+GKE : pilote NVIDIA installé par GKE (`gpu_driver_installation_config`), device plugin géré par GKE. Swarm : installeur officiel Google `cuda_installer.pyz install_driver` (Ubuntu 24.04), puis NVIDIA Container Toolkit ; l'installeur peut redémarrer la VM.
+
+### Placement et profil matériel
+
+Le profil `<classe>-x<n>` (ex. `h100-x8`, `l4-x1`) est la valeur de **`AISIA_HARDWARE_PROFILE`**. La sortie `aisia_env` la fournit à la stack : `extra_env = module.<cluster>.aisia_env` sur `terraform-aisia-cluster` ou `terraform-aisia-swarm`.
+
+Étiquettes posées sur les nœuds GPU (à cibler dans les contraintes de placement des services Ollama et vLLM) :
+
+| Substrat | Étiquettes |
+|----------|------------|
+| Kubernetes | `aisia_pool=gpu`, `aisia_gpu=yes`, `aisia_gpu_class`, `aisia_gpu_count`, `aisia_gpu_vendor`, `aisia_hardware_profile`, `aisia_ollama_cloud=yes`, `aisia_vllm=yes` (clés avec soulignés) ; taint `nvidia.com/gpu=present:NoSchedule` (`amd.com/gpu` pour MI300X). |
+| Swarm | Étiquettes **moteur** posées par cloud-init (`engine.labels.aisia.*`) ; étiquettes **de nœud** (`node.labels.aisia.gpu`, `aisia.gpu_class`, `aisia.gpu_count`, `aisia.gpu_vendor`, `aisia.hardware_profile`, `aisia.ollama_cloud=yes`, `aisia.vllm=yes`) à poser depuis un manager avec les commandes de la sortie `gpu_swarm_label_commands` après le join. |
+
+### Stockage des modèles
+
+Les modèles vivent sur le **disque local du nœud** (`/var/lib/aisia/models`, sortie `gpu_model_store_path`), jamais sur NFS/NAS : les datastores et les poids actifs restent sur disque local, conformément à la règle de localité du projet.
+
+### Coût
+
+Aucun prix n'est stocké dans ce module (il dépend de la région, du contrat et du moment). La sortie `gpu_pricing_urls` renvoie, par pool, la page de prix officielle : https://cloud.google.com/compute/gpus-pricing
+
+### Exemples
+
+- `examples/gpu-small` : 1× L4 ;
+- `examples/gpu-large` : 8× H100.
+
+### Ce qu'un `validate` ne prouve pas
+
+Quota GPU du compte, disponibilité du type dans la région/zone, pilote réellement chargé (`nvidia-smi -L` sur le nœud) et placement effectif des services. Quota GPU par région/zone (et GPUs « preemptible » si `spot = true`) ; vérifier https://cloud.google.com/compute/docs/gpus/gpu-regions-zones et renseigner `gpu_node_locations`. H100 en 1/2/4 GPU : `spot = true` obligatoire (Spot/Flex-start).
 
 ## Prérequis
 
@@ -216,7 +294,7 @@ sans elles, aucune ressource GCP n'est créée.
 | `node_count` | `number` | `1` | Nombre de nœuds du pool principal GKE. |
 | `instance_flavor` | `string` | `"e2-standard-4"` | Machine type GCE des nœuds du pool principal (ex : e2-standard-4). |
 | `image_registry` | `string` | `"registry.aisia.fr"` | Registry des images AISIA (app déployée via terraform-aisia-cluster). |
-| `image_tag` | `string` | `"v6.14.49"` | Tag d'image AISIA à déployer (ex. v6.14.49). |
+| `image_tag` | `string` | `"v6.14.50"` | Tag d'image AISIA à déployer (ex. v6.14.50). |
 | `domain` | `string` | `""` | Domaine custom de l'org (vide = *.aisia.fr). |
 | `tier` | `string` | `"saas"` | Offre tarifaire AISIA (saas | baas | paas). |
 | `gpu_enabled` | `bool` | `false` | Provisionner un pool GPU GKE (runtime compute-gpu / inférence C4). |
@@ -229,6 +307,10 @@ sans elles, aucune ressource GCP n'est créée.
 | `with_managed_db` | `bool` | `false` | Provisionner Cloud SQL Postgres (briques data). |
 | `with_managed_cache` | `bool` | `false` | Provisionner Memorystore Redis (briques data/ops). |
 | `master_authorized_networks` | `list(object({` | `[]` | Plages autorisées sur l'API Kubernetes GKE (IP d'administration, runner CI). Liste vide = aucune source externe ; 0.0.0.0/0 refusé. |
+| `gpu_pools` | `map(object({` | `{}` | Pools de nœuds GPU optionnels pour exécuter localement les modèles à poids ouverts : map nom du pool vers définition (gpu_class, gpu_count, node_count, disque des modèles…). Vide = aucun GPU, aucun coût. Le profil <classe>-x<n> est exporté dans AISIA_HARDWARE_PROFILE. |
+| `primary_gpu_pool` | `string` | `""` | Pool dont le profil matériel est exporté dans AISIA_HARDWARE_PROFILE (sortie `aisia_env`). Vide = premier pool par ordre alphabétique. |
+| `gpu_node_locations` | `list(string)` | `[]` | Zones GKE des pools GPU (ex. ["europe-west4-a"]). Vide = toutes les zones de la région, ce qui échoue si le GPU n'est pas offert dans chacune : à renseigner d'après https://cloud.google.com/compute/docs/gpus/gpu-regions-zones. |
+| `gpu_disk_type` | `string` | `"pd-ssd"` | Type de disque des nœuds GPU (pd-ssd, pd-balanced, hyperdisk-balanced). Certaines séries (A3 Ultra) peuvent exiger Hyperdisk : à vérifier dans la documentation Compute Engine de la série choisie. |
 
 ### Outputs (parité `outputs.tf`)
 
@@ -245,6 +327,11 @@ sans elles, aucune ressource GCP n'est créée.
 | `artifacts_bucket` | Bucket GCS d'artefacts. |
 | `db_connection_name` | Connection name Cloud SQL (vide si non provisionné). |
 | `redis_host` | Host Memorystore Redis (vide si non provisionné). |
+| `aisia_hardware_profile` | Profil matériel AISIA du pool principal (ex. h100-x8), vide sans pool GPU. Valeur de AISIA_HARDWARE_PROFILE. |
+| `aisia_env` | Variables d'environnement à passer à la stack AISIA (extra_env de terraform-aisia-cluster / terraform-aisia-swarm) : AISIA_HARDWARE_PROFILE. Vide sans pool GPU. |
+| `gpu_pools` | Pools GPU déclarés : profil, type d'instance fournisseur, GPUs par nœud, VRAM par GPU, nombre de nœuds et liens (documentation, prix officiel). |
+| `gpu_pricing_urls` | Page de prix officielle du fournisseur par pool GPU. Aucun prix n'est stocké dans ce module : le tarif dépend de la région, du contrat et du moment. |
+| `gpu_model_store_path` | Chemin des modèles sur les nœuds GPU (disque local, jamais NFS). |
 <!-- END_TF_DOCS -->
 
 <!-- TF-MODULE-DOCS:09_publications -->
@@ -254,24 +341,24 @@ sans elles, aucune ressource GCP n'est créée.
 - **Référence API** : [api.aisia.fr/docs](https://api.aisia.fr/docs)
 - **Provider Terraform** : [aisia-foundation/aisia](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs)
 - **Guide d'implémentation** : [getting-started](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs/guides/getting-started)
-- **Version module / code** : **v6.14.49**
-- **PROD LIVE documentaire** : **v6.14.49** (runtime mesuré le 8 décembre 2026 ; le code privé du monolithe est v6.14.50 et n'est pas cette publication)
+- **Version module / code** : **v6.14.50**
+- **PROD LIVE documentaire** : **v6.14.49** (runtime cluster ; distinct du tag module)
 
 <!-- TF-REGISTRY-STATUS -->
 ## Statut publication registry (honnête)
 
-> Mesuré à la régénération docs · **version code TF** **v6.14.49** (`VERSION` modules + provider) · runtime mesuré **v6.14.49** le 8 décembre 2026.
+> Mesuré à la régénération docs · **version code TF** **v6.14.50** (`VERSION` modules + provider) · PROD LIVE documentaire **v6.14.49**.
 
 | Artefact | Repo | Public registry.terraform.io |
 |----------|------|------------------------------|
-| Provider `aisia-foundation/aisia` | `6.14.49` | **6.14.49** |
-| Module `terraform-aisia-cluster` (`cluster/aisia`) | `6.14.49` | **6.14.49** |
-| Module `terraform-aisia-swarm` (`swarm/aisia`) | `6.14.49` | **6.14.49** |
-| Module `terraform-aws-aisia` (`aisia/aws`) | `6.14.49` | **6.14.49** |
-| Module `terraform-azure-aisia` (`aisia/azure`) | `6.14.49` | **6.14.49** |
-| Module `terraform-google-aisia` (`aisia/google`) | `6.14.49` | **6.14.49** |
-| Module `terraform-ovh-aisia` (`aisia/ovh`) | `6.14.49` | **6.14.49** |
-| Module `terraform-scaleway-aisia` (`aisia/scaleway`) | `6.14.49` | **6.14.49** |
+| Provider `aisia-foundation/aisia` | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-aisia-cluster` (`cluster/aisia`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-aisia-swarm` (`swarm/aisia`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-aws-aisia` (`aisia/aws`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-azure-aisia` (`aisia/azure`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-google-aisia` (`aisia/google`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-ovh-aisia` (`aisia/ovh`) | `6.14.50` | **6.14.49** ❌ écart |
+| Module `terraform-scaleway-aisia` (`aisia/scaleway`) | `6.14.50` | **6.14.49** ❌ écart |
 
 HCP privé (`app.terraform.io/AISIA`) : modules + provider publiés via `scripts/ops/publish_terraform.sh --apply` (mesuré hors ce tableau). Le module Google public se vérifie sur l'API registry avant d'écrire une couverture. Une version publiée ne dit pas que le produit est complet.
 
