@@ -8,9 +8,11 @@
 
 # terraform-google-aisia
 
-> **v6.14.49** · code **v6.14.50** (worktree candidat non tagué), registry/images LIVE encore **v6.14.49** — module registry — bootstrap GCP + substrat AISIA
+> **v6.14.50** · code **v6.14.51** (worktree candidat non tagué), registry/images LIVE encore **v6.14.50** — module registry — bootstrap GCP + substrat AISIA
 
 ## Cœur d'AISIA (identité produit)
+
+**AISIA** signifie **Artificial Intelligence Smart Integration Architecture**.
 
 AISIA est le **chef d'orchestre IA local-first** en **SaaS, BaaS et PaaS** : une requête entre, le meilleur modèle (local ou cloud) exécute, la réponse sort traçable et gouvernée. Déploiement Terraform sur AWS, Azure, Google Cloud, OVH ou Scaleway — ou instance opérée.
 
@@ -25,7 +27,7 @@ puis cloud si nécessaire — via `BanditRouter`, pas un simple reverse-proxy.
 | Catalogue modèles | **31133** modèles |
 | Modèles locaux configurés (`enabled: true`) | **26** / 103 catalogués |
 | Stateless | Qdrant + audit AI Act + multi-tenant |
-| SaaS opaque | Déployable Swarm/K8s — runtime **v6.14.49** · code **v6.14.50** |
+| SaaS opaque | Déployable Swarm/K8s — runtime **v6.14.50** · code **v6.14.51** |
 
 Documentation : [README racine](../../../../README.md) ·
 [Product Identity](../../../../specification/03-Project-State/Product-Identity-AISIA.md)
@@ -78,14 +80,13 @@ provider "google" {
 }
 
 # L1 — substrat GKE
-# Pas de workspace TFE : le code est le dépôt Git. Le registre public
-# n'a pas encore la fiche aisia-foundation/aisia/google.
 module "aisia_gcp" {
-  source = "git::https://github.com/aisia-foundation/terraform-google-aisia.git?ref=v6.14.1"
+  source  = "aisia-foundation/aisia/google"
+  version = "6.14.51"
 
   org_id      = "acme"
   service_key = "C1"
-  image_tag   = "v6.14.50"
+  image_tag   = "v6.14.51"
   tier        = "saas"
 
   project_id = "my-gcp-project"
@@ -106,9 +107,9 @@ provider "kubernetes" {
 # L2 — déploiement AISIA
 module "aisia_app" {
   source  = "aisia-foundation/cluster/aisia"
-  version = "6.14.50"
+  version = "6.14.51"
 
-  image_tag = "v6.14.50"
+  image_tag = "v6.14.51"
   tier      = "saas"
   domain    = "acme.aisia.fr"
 }
@@ -127,7 +128,7 @@ module "aisia_app" {
 | `node_count` | Nombre de nœuds du pool principal GKE | `number` | `1` | non |
 | `instance_flavor` | Machine type GCE des nœuds principaux | `string` | `"e2-standard-4"` | non |
 | `image_registry` | Registry des images AISIA | `string` | `"registry.aisia.fr"` | non |
-| `image_tag` | Tag d'image AISIA à déployer | `string` | `"v6.14.50"` | non |
+| `image_tag` | Tag d'image AISIA à déployer | `string` | `"v6.14.51"` | non |
 | `domain` | Domaine custom (vide = *.aisia.fr) | `string` | `""` | non |
 | `tier` | Offre tarifaire (saas \| baas \| paas) | `string` | `"saas"` | non |
 | `gpu_enabled` | Provisionner un pool GPU GKE | `bool` | `false` | non |
@@ -240,7 +241,7 @@ Quota GPU du compte, disponibilité du type dans la région/zone, pilote réelle
 - Provider `hashicorp/google >= 5.0, < 7.0`
 - Credentials GCP via `GOOGLE_CREDENTIALS` ou `GOOGLE_APPLICATION_CREDENTIALS`, et un projet cible
   (`project_id`) avec les APIs `container`, `compute`, `sqladmin`, `redis` activées
-- Module `aisia-foundation/cluster/aisia` 6.14.1 pour déployer l'application
+- Module `aisia-foundation/cluster/aisia`, à la même version que ce module (voir « Usage »), pour déployer l'application
 
 ## Validation sans creds (docs-driven)
 
@@ -294,7 +295,7 @@ sans elles, aucune ressource GCP n'est créée.
 | `node_count` | `number` | `1` | Nombre de nœuds du pool principal GKE. |
 | `instance_flavor` | `string` | `"e2-standard-4"` | Machine type GCE des nœuds du pool principal (ex : e2-standard-4). |
 | `image_registry` | `string` | `"registry.aisia.fr"` | Registry des images AISIA (app déployée via terraform-aisia-cluster). |
-| `image_tag` | `string` | `"v6.14.50"` | Tag d'image AISIA à déployer (ex. v6.14.50). |
+| `image_tag` | `string` | `"v6.14.51"` | Tag d'image AISIA à déployer (ex. v6.14.51). |
 | `domain` | `string` | `""` | Domaine custom de l'org (vide = *.aisia.fr). |
 | `tier` | `string` | `"saas"` | Offre tarifaire AISIA (saas | baas | paas). |
 | `gpu_enabled` | `bool` | `false` | Provisionner un pool GPU GKE (runtime compute-gpu / inférence C4). |
@@ -338,27 +339,27 @@ sans elles, aucune ressource GCP n'est créée.
 ## Documentation AISIA
 
 - **Documentation produit** : [aisia.fr/docs](https://aisia.fr/docs)
-- **Référence API** : [api.aisia.fr/docs](https://api.aisia.fr/docs)
+- **Référence API** : [aisia.fr/docs/api](https://aisia.fr/docs/api)
 - **Provider Terraform** : [aisia-foundation/aisia](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs)
 - **Guide d'implémentation** : [getting-started](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs/guides/getting-started)
-- **Version module / code** : **v6.14.50**
-- **PROD LIVE documentaire** : **v6.14.49** (runtime cluster ; distinct du tag module)
+- **Version module / code** : **v6.14.51**
+- **PROD LIVE documentaire** : **v6.14.50** (runtime cluster ; distinct du tag module)
 
 <!-- TF-REGISTRY-STATUS -->
 ## Statut publication registry (honnête)
 
-> Mesuré à la régénération docs · **version code TF** **v6.14.50** (`VERSION` modules + provider) · PROD LIVE documentaire **v6.14.49**.
+> Mesuré à la régénération docs · **version code TF** **v6.14.51** (`VERSION` modules + provider) · PROD LIVE documentaire **v6.14.50**.
 
 | Artefact | Repo | Public registry.terraform.io |
 |----------|------|------------------------------|
-| Provider `aisia-foundation/aisia` | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-aisia-cluster` (`cluster/aisia`) | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-aisia-swarm` (`swarm/aisia`) | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-aws-aisia` (`aisia/aws`) | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-azure-aisia` (`aisia/azure`) | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-google-aisia` (`aisia/google`) | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-ovh-aisia` (`aisia/ovh`) | `6.14.50` | **6.14.49** ❌ écart |
-| Module `terraform-scaleway-aisia` (`aisia/scaleway`) | `6.14.50` | **6.14.49** ❌ écart |
+| Provider `aisia-foundation/aisia` | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-aisia-cluster` (`cluster/aisia`) | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-aisia-swarm` (`swarm/aisia`) | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-aws-aisia` (`aisia/aws`) | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-azure-aisia` (`aisia/azure`) | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-google-aisia` (`aisia/google`) | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-ovh-aisia` (`aisia/ovh`) | `6.14.51` | **6.14.50** ❌ écart |
+| Module `terraform-scaleway-aisia` (`aisia/scaleway`) | `6.14.51` | **6.14.50** ❌ écart |
 
 HCP privé (`app.terraform.io/AISIA`) : modules + provider publiés via `scripts/ops/publish_terraform.sh --apply` (mesuré hors ce tableau). Le module Google public se vérifie sur l'API registry avant d'écrire une couverture. Une version publiée ne dit pas que le produit est complet.
 

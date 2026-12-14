@@ -27,13 +27,14 @@ provider "google" {
 # L1 — substrat GKE (1 nœud e2-standard-4, profil S)
 ###############################################################################
 module "aisia_google_k8s" {
-  # Registre HCP privé (nécessite credentials) :
-  #   source = "git::https://github.com/aisia-foundation/terraform-google-aisia.git?ref=v6.14.1"
+  # Registre public :
+  #   source  = "aisia-foundation/aisia/google"
+  #   version = "6.14.51"
   source = "../../"
 
   org_id      = "acme"
   service_key = "C1"
-  image_tag   = "v6.14.50"
+  image_tag   = "v6.14.51"
   tier        = "saas"
 
   project_id   = "my-gcp-project"
@@ -66,7 +67,7 @@ module "aisia_google_k8s" {
 # 1. gcloud container clusters get-credentials aisia-acme \
 #      --region europe-west1 --project my-gcp-project
 # 2. provider "kubernetes" { config_path = "~/.kube/config" }
-# 3. module "aisia_app" { source = "aisia-foundation/cluster/aisia" version = "6.14.50" ... }
+# 3. module "aisia_app" { source = "aisia-foundation/cluster/aisia" version = "6.14.51" ... }
 ###############################################################################
 
 output "kubeconfig_command" {
