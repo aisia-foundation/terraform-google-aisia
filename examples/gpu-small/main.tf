@@ -29,12 +29,12 @@ provider "google" {
 module "aisia_google_k8s" {
   # Registre public :
   #   source  = "aisia-foundation/aisia/google"
-  #   version = "6.14.51"
+  #   version = "6.14.52"
   source = "../../"
 
   org_id      = "acme"
   service_key = "C1"
-  image_tag   = "v6.14.51"
+  image_tag   = "v6.14.52"
   tier        = "saas"
 
   project_id   = "my-gcp-project"
@@ -67,7 +67,7 @@ module "aisia_google_k8s" {
 # 1. gcloud container clusters get-credentials aisia-acme \
 #      --region europe-west1 --project my-gcp-project
 # 2. provider "kubernetes" { config_path = "~/.kube/config" }
-# 3. module "aisia_app" { source = "aisia-foundation/cluster/aisia" version = "6.14.51" ... }
+# 3. module "aisia_app" { source = "aisia-foundation/cluster/aisia" version = "6.14.52" ... }
 ###############################################################################
 
 output "kubeconfig_command" {

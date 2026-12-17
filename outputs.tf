@@ -22,7 +22,7 @@ output "cluster_endpoint" {
 
 output "cluster_ca_certificate" {
   description = "CA certificate du control plane GKE (base64, sensible)."
-  value       = google_container_cluster.gke.master_auth[0].cluster_ca_certificate
+  value       = one(google_container_cluster.gke.master_auth[*].cluster_ca_certificate)
   sensitive   = true
 }
 

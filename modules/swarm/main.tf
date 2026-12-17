@@ -7,10 +7,10 @@
 
 locals {
   zone = var.zone != "" ? var.zone : "${var.region}-b"
-  name = "aisia-${var.org_id}-${var.service_key}"
+  name = lower("aisia-${var.org_id}-${var.service_key}")
   labels = {
-    aisia_org     = var.org_id
-    aisia_service = var.service_key
+    aisia_org     = lower(var.org_id)
+    aisia_service = lower(var.service_key)
     managed_by    = "aisia-terraform"
   }
   docker_install = <<-EOT
