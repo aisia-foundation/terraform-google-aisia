@@ -8,7 +8,7 @@
 
 # terraform-google-aisia
 
-> **v6.14.52** — module registry — bootstrap GCP + substrat AISIA
+> **v6.14.53** — module registry — bootstrap GCP + substrat AISIA
 
 ## Cœur d'AISIA (identité produit)
 
@@ -81,11 +81,11 @@ provider "google" {
 # L1 — substrat GKE
 module "aisia_gcp" {
   source  = "aisia-foundation/aisia/google"
-  version = "6.14.52"
+  version = "6.14.53"
 
   org_id      = "acme"
   service_key = "C1"
-  image_tag   = "v6.14.52"
+  image_tag   = "v6.14.53"
   tier        = "saas"
 
   project_id = "my-gcp-project"
@@ -106,9 +106,9 @@ provider "kubernetes" {
 # L2 — déploiement AISIA
 module "aisia_app" {
   source  = "aisia-foundation/cluster/aisia"
-  version = "6.14.52"
+  version = "6.14.53"
 
-  image_tag = "v6.14.52"
+  image_tag = "v6.14.53"
   tier      = "saas"
   domain    = "acme.aisia.fr"
 }
@@ -127,7 +127,7 @@ module "aisia_app" {
 | `node_count` | Nombre de nœuds du pool principal GKE | `number` | `1` | non |
 | `instance_flavor` | Machine type GCE des nœuds principaux | `string` | `"e2-standard-4"` | non |
 | `image_registry` | Registry des images AISIA | `string` | `"registry.aisia.fr"` | non |
-| `image_tag` | Tag d'image AISIA à déployer | `string` | `"v6.14.52"` | non |
+| `image_tag` | Tag d'image AISIA à déployer | `string` | `"v6.14.53"` | non |
 | `domain` | Domaine custom (vide = *.aisia.fr) | `string` | `""` | non |
 | `tier` | Offre tarifaire (saas \| baas \| paas) | `string` | `"saas"` | non |
 | `gpu_enabled` | Provisionner un pool GPU GKE | `bool` | `false` | non |
@@ -294,7 +294,7 @@ sans elles, aucune ressource GCP n'est créée.
 | `node_count` | `number` | `1` | Nombre de nœuds du pool principal GKE. |
 | `instance_flavor` | `string` | `"e2-standard-4"` | Machine type GCE des nœuds du pool principal (ex : e2-standard-4). |
 | `image_registry` | `string` | `"registry.aisia.fr"` | Registry des images AISIA (app déployée via terraform-aisia-cluster). |
-| `image_tag` | `string` | `"v6.14.52"` | Tag d'image AISIA à déployer (ex. v6.14.52). |
+| `image_tag` | `string` | `"v6.14.53"` | Tag d'image AISIA à déployer (ex. v6.14.53). |
 | `domain` | `string` | `""` | Domaine custom de l'org (vide = *.aisia.fr). |
 | `tier` | `string` | `"saas"` | Offre tarifaire AISIA (saas | baas | paas). |
 | `gpu_enabled` | `bool` | `false` | Provisionner un pool GPU GKE (runtime compute-gpu / inférence C4). |
@@ -341,12 +341,12 @@ sans elles, aucune ressource GCP n'est créée.
 - **Référence API** : [aisia.fr/docs/api](https://aisia.fr/docs/api)
 - **Provider Terraform** : [aisia-foundation/aisia](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs)
 - **Guide d'implémentation** : [getting-started](https://registry.terraform.io/providers/aisia-foundation/aisia/latest/docs/guides/getting-started)
-- **Version du module** : **v6.14.52**
+- **Version du module** : **v6.14.53**
 
 <!-- TF-REGISTRY-STATUS -->
 ## Version et registre public
 
-Cette page documente la version **v6.14.52**, commune au provider et aux modules. La page du registre indique la dernière version publiée.
+Cette page documente la version **v6.14.53**, commune au provider et aux modules. La page du registre indique la dernière version publiée.
 
 | Artefact | Registre public |
 |----------|-----------------|
